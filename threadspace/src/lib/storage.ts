@@ -1,5 +1,4 @@
 import { IMAGE_BUCKET, supabase } from './supabase';
-import { optimizeImage } from './image';
 
 export const ALLOWED_IMAGE_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -17,13 +16,13 @@ export function validateImage(file: File): string | null {
   return null;
 }
 
-/** Optimizes, then uploads to {store_uuid}/{prefix}-{random}.{ext}. A fresh name each time so nothing is overwritten. */
+/** Uploads to {store_uuid}/{prefix}-{random}.{ext}. A fresh name each time so nothing is overwritten. */
 export async function uploadStoreImage(storeId: string, file: File, prefix: string): Promise<string> {
-  const opt = await optimizeImage(file);
-  const path = `${storeId}/${prefix}-${crypto.randomUUID()}.${opt.ext}`;
+  const ext = ALLOWED_IMAGE_TYPES[file.type];
+  const path = `${storeId}/${prefix}-${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage
     .from(IMAGE_BUCKET)
-    .upload(path, opt.blob, { contentType: opt.type, upsert: false, cacheControl: '3600' });
+    .upload(path, file, { contentType: file.type, upsert: false, cacheControl: '31536000' });
   if (error) throw error;
   return path;
 }

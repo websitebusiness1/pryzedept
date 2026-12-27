@@ -5,8 +5,6 @@ import { SLUG_RE, errorMessage, formatDate } from '@/lib/format';
 import { removeImage, uploadStoreImage, validateImage } from '@/lib/storage';
 import type { BrandColors, Store, StoreStatus } from '@/lib/types';
 import ImageSlot from '@/components/ImageSlot';
-import BrandPackage from '@/components/BrandPackage';
-import ConnectWebsite from '@/components/ConnectWebsite';
 import MembersPanel from '@/components/MembersPanel';
 import { Alert, ConfirmDialog, EmptyState, PageHeader, PageLoader, Spinner, StatusBadge } from '@/components/ui';
 
@@ -48,9 +46,9 @@ function toForm(s: Store): FormState {
 }
 
 const STATUS_COPY: Record<StoreStatus, { title: string; message: string; label: string; danger: boolean }> = {
-  active: { title: 'Activate this store?', message: 'Its website content becomes visible again and the client can manage products, content and orders.', label: 'Activate store', danger: false },
-  suspended: { title: 'Suspend this store?', message: 'Its content is hidden from its website, customers can’t place orders and the client can’t make changes. Nothing is deleted.', label: 'Suspend store', danger: true },
-  archived: { title: 'Archive this store?', message: 'The brand is hidden and locked like a suspended one, but marked as finished. Nothing is deleted and you can reactivate it later.', label: 'Archive store', danger: true },
+  active: { title: 'Activate this store?', message: 'The public storefront becomes visible again and the client can manage products and orders.', label: 'Activate store', danger: false },
+  suspended: { title: 'Suspend this store?', message: 'The public storefront is hidden, customers can’t place orders and the client can’t make changes. Nothing is deleted.', label: 'Suspend store', danger: true },
+  archived: { title: 'Archive this store?', message: 'The store is hidden and locked like a suspended store, but marked as finished. Nothing is deleted and you can reactivate it later.', label: 'Archive store', danger: true },
 };
 
 export default function OwnerStoreDetail() {
@@ -89,7 +87,7 @@ export default function OwnerStoreDetail() {
     setError(null);
     setNotice(null);
     if (!SLUG_RE.test(form.slug) || form.slug.length < 2) {
-      setError('The Store ID can only use lowercase letters, numbers and single hyphens.');
+      setError('The store address can only use lowercase letters, numbers and single hyphens.');
       return;
     }
     const social_links: Record<string, string> = {};
@@ -162,8 +160,8 @@ export default function OwnerStoreDetail() {
     <div>
       <PageHeader
         title={store.name}
-        description={<>Created {formatDate(store.created_at)} · <span>Store ID: {store.slug}</span></>}
-        actions={<StatusBadge status={store.status} />}
+        description={<>Created {formatDate(store.created_at)} · <span>/store/{store.slug}</span></>}
+        actions={<><StatusBadge status={store.status} /><a className="btn-outline" href={`/store/${store.slug}`} target="_blank" rel="noopener noreferrer">View storefront</a></>}
       />
       <div className="space-y-4 empty:hidden">
         {error && <Alert>{error}</Alert>}
@@ -171,11 +169,6 @@ export default function OwnerStoreDetail() {
       </div>
 
       <div className="mt-8 space-y-10">
-        <section aria-labelledby="site-h">
-          <h2 id="site-h" className="mb-3 font-display text-2xl">Connected website</h2>
-          <ConnectWebsite storeId={store.id} slug={store.slug} />
-        </section>
-
         <section aria-labelledby="status-h">
           <h2 id="status-h" className="mb-3 font-display text-2xl">Status</h2>
           <div className="card flex flex-wrap items-center gap-3 p-4">
@@ -197,11 +190,12 @@ export default function OwnerStoreDetail() {
                 <input id="d-name" required maxLength={100} className="input" value={form.name} onChange={(e) => set('name', e.target.value)} />
               </div>
               <div>
-                <label htmlFor="d-slug" className="label">Store ID</label>
+                <label htmlFor="d-slug" className="label">Store address</label>
                 <div className="flex items-center gap-2">
+                  <span className="text-sm text-sand-500">/store/</span>
                   <input id="d-slug" required maxLength={60} className="input" value={form.slug} onChange={(e) => set('slug', e.target.value.toLowerCase())} />
                 </div>
-                <p className="hint">The website uses this to find its content. Changing it breaks the connection until the website is updated.</p>
+                <p className="hint">Changing this breaks links already shared.</p>
               </div>
               <div>
                 <label htmlFor="d-email" className="label">Contact email</label>
@@ -249,13 +243,8 @@ export default function OwnerStoreDetail() {
           <div className="card grid gap-6 p-5 md:grid-cols-[auto_1fr]">
             <ImageSlot label="Logo" path={store.logo_path} uploading={uploading === 'logo'} onPick={(f) => pickImage('logo', f)} />
             <ImageSlot label="Banner" path={store.banner_path} uploading={uploading === 'banner'} onPick={(f) => pickImage('banner', f)} wide />
-            <p className="hint md:col-span-2">JPEG, PNG, WebP, AVIF or GIF, up to 5 MB. Images are public because they appear on the website.</p>
+            <p className="hint md:col-span-2">JPEG, PNG, WebP, AVIF or GIF, up to 5 MB. Images are public because they appear on the storefront.</p>
           </div>
-        </section>
-
-        <section aria-labelledby="pkg-h">
-          <h2 id="pkg-h" className="mb-3 font-display text-2xl">Package &amp; features</h2>
-          <BrandPackage storeId={store.id} />
         </section>
 
         <section aria-labelledby="members-h">

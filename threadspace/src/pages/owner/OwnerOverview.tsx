@@ -48,13 +48,13 @@ export default function OwnerOverview() {
     <div>
       <PageHeader
         title="Overview"
-        description="Everything across your brands."
-        actions={<Link to="/owner/stores/new" className="btn-primary">New brand</Link>}
+        description="Everything across your platform."
+        actions={<Link to="/owner/stores/new" className="btn-primary">New store</Link>}
       />
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <Stat label="Brands" value={stores.length} />
+        <Stat label="Stores" value={stores.length} />
         <Stat label="Active" value={count('active')} />
         <Stat label="Suspended" value={count('suspended')} />
         <Stat label="Products" value={products} />
@@ -63,9 +63,9 @@ export default function OwnerOverview() {
 
       <div className="mt-10 grid gap-8 lg:grid-cols-2">
         <section>
-          <h2 className="mb-3 font-display text-2xl">Newest brands</h2>
+          <h2 className="mb-3 font-display text-2xl">Newest stores</h2>
           {stores.length === 0 ? (
-            <EmptyState title="No brands yet" action={<Link to="/owner/stores/new" className="btn-primary">Create the first brand</Link>} />
+            <EmptyState title="No stores yet" action={<Link to="/owner/stores/new" className="btn-primary">Create the first store</Link>} />
           ) : (
             <ul className="card divide-y divide-sand-100">
               {stores.slice(0, 6).map((s) => (
@@ -86,13 +86,13 @@ export default function OwnerOverview() {
         <section>
           <h2 className="mb-3 font-display text-2xl">Latest orders</h2>
           {recent.length === 0 ? (
-            <EmptyState title="No orders yet">Orders from any brand will show up here.</EmptyState>
+            <EmptyState title="No orders yet">Orders from any store will show up here.</EmptyState>
           ) : (
             <ul className="card divide-y divide-sand-100">
               {recent.map((o) => (
                 <li key={o.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                   <span>
-                    <span className="font-medium">{o.stores?.name ?? 'Brand'} · #{o.order_number}</span>
+                    <span className="font-medium">{o.stores?.name ?? 'Store'} · #{o.order_number}</span>
                     <span className="block text-xs text-sand-500">{formatDate(o.created_at)} · {o.status}</span>
                   </span>
                   <span>{formatPHP(o.total)}</span>

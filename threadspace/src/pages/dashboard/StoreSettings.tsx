@@ -1,11 +1,13 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { CSSProperties, FormEvent, useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/format';
 import { removeImage, uploadStoreImage, validateImage } from '@/lib/storage';
+import { buildTheme } from '@/lib/theme';
 import { useAuth } from '@/auth/AuthProvider';
 import type { BrandColors, Store, StoreSettings as Settings } from '@/lib/types';
 import ImageSlot from '@/components/ImageSlot';
 import { Alert, PageHeader, PageLoader, Spinner } from '@/components/ui';
+import { REGIONS } from '@/lib/regions';
 
 const DEFAULT_COLORS: BrandColors = { primary: '#111111', accent: '#b08d57', background: '#faf8f5', text: '#111111' };
 const COLOR_LABELS: [keyof BrandColors, string][] = [
@@ -22,6 +24,7 @@ interface Form {
   colors: BrandColors;
   announcement: string; hero_heading: string; hero_subheading: string;
   shipping_fee: string; free_threshold: string;
+  region_fees: Record<string, string>;
   cod: boolean; bank: boolean; gcash: boolean; bank_instructions: string; gcash_instructions: string;
 }
 
@@ -36,6 +39,7 @@ function toForm(s: Store, st: Settings | null): Form {
     shipping_fee: String(st?.shipping_fee ?? 0),
     free_threshold: st?.free_shipping_threshold != null ? String(st.free_shipping_threshold) : '',
     cod: methods.includes('cod'), bank: methods.includes('bank_transfer'), gcash: methods.includes('gcash'),
+    region_fees: Object.fromEntries(Object.entries(st?.region_shipping_fees ?? {}).map(([k, v]) => [k, String(v)])),
     bank_instructions: st?.payment_instructions?.bank_transfer ?? '', gcash_instructions: st?.payment_instructions?.gcash ?? '',
   };
 }
@@ -96,6 +100,14 @@ export default function StoreSettings() {
       threshold = Number(form.free_threshold);
       if (!Number.isFinite(threshold) || threshold < 0) { setError('Enter a valid amount for free shipping, or leave it empty.'); return; }
     }
+    const region_shipping_fees: Record<string, number> = {};
+    for (const [key, name] of REGIONS) {
+      const raw = (form.region_fees[key] ?? '').trim();
+      if (!raw) continue;
+      const amount = Number(raw);
+      if (!Number.isFinite(amount) || amount < 0 || amount > 100000) { setError(`Enter a valid shipping fee for ${name}, or leave it empty.`); return; }
+      region_shipping_fees[key] = Math.round(amount * 100) / 100;
+    }
     const methods = [form.cod && 'cod', form.bank && 'bank_transfer', form.gcash && 'gcash'].filter(Boolean) as string[];
     if (methods.length === 0) { setError('Turn on at least one payment method, or customers can’t check out.'); return; }
     if (form.bank && !form.bank_instructions.trim()) { setError('Add your bank details so customers know where to send payment.'); return; }
@@ -120,6 +132,7 @@ export default function StoreSettings() {
       hero_subheading: form.hero_subheading.trim() || null,
       shipping_fee: Math.round(fee * 100) / 100,
       free_shipping_threshold: threshold,
+      region_shipping_fees,
       payment_methods: methods,
       payment_instructions,
     }, { onConflict: 'store_id' });
@@ -128,7 +141,7 @@ export default function StoreSettings() {
     if (a.error || b.error) {
       setError(`Some changes didn’t save: ${errorMessage(a.error ?? b.error)}`);
     } else {
-      setNotice('Settings saved. Your website picks up the changes.');
+      setNotice('Settings saved. Your storefront now shows the changes.');
     }
     refresh();
     await load();
@@ -160,10 +173,11 @@ export default function StoreSettings() {
     }
   }
 
+  const theme = { ...buildTheme(form.colors), minHeight: 0 } as CSSProperties;
 
   return (
     <div>
-      <PageHeader title="Store settings" description="What customers pay, shipping, and how you’re reached. Your website reads these settings." />
+      <PageHeader title="Store settings" description="How your storefront looks, what customers pay, and how you’re reached." />
       <div className="mb-6 space-y-3 empty:hidden">
         {error && <Alert>{error}</Alert>}
         {notice && <Alert kind="success">{notice}</Alert>}
@@ -175,7 +189,7 @@ export default function StoreSettings() {
         <div className="card grid gap-6 p-5 md:grid-cols-[auto_1fr]">
           <ImageSlot label="Logo" path={store.logo_path} uploading={uploading === 'logo'} disabled={readOnly} onPick={(f) => pickImage('logo', f)} />
           <ImageSlot label="Banner" path={store.banner_path} uploading={uploading === 'banner'} disabled={readOnly} onPick={(f) => pickImage('banner', f)} wide />
-          <p className="hint md:col-span-2">JPEG, PNG, WebP, AVIF or GIF, up to 5 MB. A wide banner works best. These are used by your website.</p>
+          <p className="hint md:col-span-2">JPEG, PNG, WebP, AVIF or GIF, up to 5 MB. A wide banner works best. These show on your public storefront.</p>
         </div>
       </section>
 
@@ -186,7 +200,7 @@ export default function StoreSettings() {
             <div className="max-w-md">
               <label htmlFor="ss-name" className="label">Brand name</label>
               <input id="ss-name" required maxLength={100} className="input" value={form.name} disabled={dis} onChange={(e) => set('name', e.target.value)} />
-              <p className="hint">Your store ID (“{store.slug}”) can only be changed by the platform owner.</p>
+              <p className="hint">Your store address (/store/{store.slug}) can only be changed by the platform owner.</p>
             </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {COLOR_LABELS.map(([key, label]) => (
@@ -199,17 +213,22 @@ export default function StoreSettings() {
                 </div>
               ))}
             </div>
-            <div className="flex overflow-hidden border border-sand-200" aria-label="Color preview">
-              {COLOR_LABELS.map(([key, label]) => (
-                <div key={key} className="flex-1 px-3 py-6 text-center text-xs" style={{ background: form.colors[key], color: key === 'background' ? form.colors.text : '#fff' }}>{label}</div>
-              ))}
+            <div className="store-root rounded border s-border p-5" style={theme} aria-label="Color preview">
+              <p className="font-display text-2xl">{form.name || 'Your brand'}</p>
+              <p className="s-muted mt-1 text-sm">This is how your colors look together.</p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="s-btn">Add to cart</span>
+                <span className="s-chip">M</span>
+                <span className="s-chip" aria-pressed="true">L</span>
+                <span className="s-badge">Sale</span>
+              </div>
             </div>
-            <p className="hint">These colors are saved for your website to use. Each website decides how to apply them.</p>
+            <p className="hint">If the text and background colors are too close to read, the storefront automatically adjusts the text.</p>
           </div>
         </section>
 
         <section aria-labelledby="ss-content">
-          <h2 id="ss-content" className="mb-3 font-display text-2xl">Website text</h2>
+          <h2 id="ss-content" className="mb-3 font-display text-2xl">Storefront text</h2>
           <div className="card grid gap-5 p-5">
             <div>
               <label htmlFor="ss-ann" className="label">Announcement bar (optional)</label>
@@ -236,13 +255,26 @@ export default function StoreSettings() {
             <div>
               <label htmlFor="ss-fee" className="label">Shipping fee (₱)</label>
               <input id="ss-fee" type="number" inputMode="decimal" min="0" step="0.01" required className="input" value={form.shipping_fee} disabled={dis} onChange={(e) => set('shipping_fee', e.target.value)} />
-              <p className="hint">Enter 0 for free shipping on everything.</p>
+              <p className="hint">Used for any region left empty below. Enter 0 for free shipping.</p>
             </div>
             <div>
               <label htmlFor="ss-free" className="label">Free shipping from (₱, optional)</label>
               <input id="ss-free" type="number" inputMode="decimal" min="0" step="0.01" className="input" value={form.free_threshold} disabled={dis} onChange={(e) => set('free_threshold', e.target.value)} />
               <p className="hint">Orders at or above this amount ship free.</p>
             </div>
+            <fieldset className="sm:col-span-2">
+              <legend className="text-sm font-medium">Shipping fee by region (₱, optional)</legend>
+              <p className="mt-1 text-xs text-sand-500">An empty region uses the shipping fee above. Free shipping still applies to every region.</p>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                {REGIONS.map(([key, name]) => (
+                  <div key={key}>
+                    <label htmlFor={`ss-r-${key}`} className="mb-1.5 block text-sm">{name}</label>
+                    <input id={`ss-r-${key}`} type="number" inputMode="decimal" min="0" step="0.01" className="input" placeholder={form.shipping_fee} disabled={dis}
+                      value={form.region_fees[key] ?? ''} onChange={(e) => set('region_fees', { ...form.region_fees, [key]: e.target.value })} />
+                  </div>
+                ))}
+              </div>
+            </fieldset>
           </div>
         </section>
 

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './auth/AuthProvider';
+import { CartProvider } from './lib/cart';
 import { isSupabaseConfigured } from './lib/supabase';
 import './index.css';
 
@@ -23,7 +24,9 @@ createRoot(document.getElementById('root')!).render(
     {isSupabaseConfigured ? (
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <CartProvider>
+            <App />
+          </CartProvider>
         </AuthProvider>
       </BrowserRouter>
     ) : (

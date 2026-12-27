@@ -73,7 +73,7 @@ export default function Orders() {
     <div>
       <PageHeader
         title="Orders"
-        description="Orders from your website, newest first."
+        description="Orders from your storefront, newest first."
         actions={<button type="button" className="btn-outline" onClick={() => setTick((t) => t + 1)}>Refresh</button>}
       />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
@@ -100,7 +100,7 @@ export default function Orders() {
       {loading ? <PageLoader /> : rows.length === 0 ? (
         filtering
           ? <EmptyState title="No orders match">Try a different status, payment filter or search.</EmptyState>
-          : <EmptyState title="No orders yet">When a customer checks out on your website, the order appears here.</EmptyState>
+          : <EmptyState title="No orders yet">When a customer checks out on your storefront, the order appears here.</EmptyState>
       ) : (
         <>
           <div className="card overflow-x-auto">

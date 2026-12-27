@@ -8,13 +8,14 @@ import { Alert, ConfirmDialog, EmptyState, PageHeader, PageLoader, Spinner } fro
 
 interface Order {
   id: string; store_id: string; order_number: number; order_reference: string;
-  customer_name: string; customer_email: string; customer_phone: string; delivery_address: string; notes: string | null;
+  customer_name: string; customer_email: string; customer_phone: string; delivery_address: string; delivery_region: string | null; notes: string | null;
   subtotal: number; shipping_fee: number; discount: number; total: number;
   status: string; payment_status: string; payment_method: string; created_at: string; updated_at: string;
 }
 interface Item { id: string; product_name: string; variant_label: string | null; unit_price: number; quantity: number; line_total: number }
 
 type Pending = { kind: 'status' | 'payment'; value: string } | null;
+import { regionLabel } from '@/lib/regions';
 
 const dt = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -138,6 +139,7 @@ export default function OrderDetail() {
               <div><dt className="text-sand-500">Mobile</dt><dd className="mt-0.5"><a className="underline underline-offset-2" href={`tel:${order.customer_phone.replace(/\s+/g, '')}`}>{order.customer_phone}</a></dd></div>
               <div><dt className="text-sand-500">Email</dt><dd className="mt-0.5 break-all"><a className="underline underline-offset-2" href={`mailto:${order.customer_email}`}>{order.customer_email}</a></dd></div>
               <div><dt className="text-sand-500">Payment method</dt><dd className="mt-0.5">{METHOD_LABELS[order.payment_method] ?? order.payment_method}</dd></div>
+              {order.delivery_region && <div><dt className="text-sand-500">Region</dt><dd>{regionLabel(order.delivery_region)}</dd></div>}
               <div className="sm:col-span-2"><dt className="text-sand-500">Delivery address</dt><dd className="mt-0.5 whitespace-pre-line">{order.delivery_address}</dd></div>
               {order.notes && <div className="sm:col-span-2"><dt className="text-sand-500">Customer notes</dt><dd className="mt-0.5 whitespace-pre-line">{order.notes}</dd></div>}
             </dl>

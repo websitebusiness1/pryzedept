@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
-import { useSiteSettings } from '@/lib/useSiteSettings';
 import { errorMessage, formatPHP } from '@/lib/format';
 import type { DashboardStats } from '@/lib/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -10,7 +9,6 @@ import { Alert, PageHeader, PageLoader, Stat } from '@/components/ui';
 export default function DashboardOverview() {
   const { activeStore } = useAuth();
   const storeId = activeStore?.store_id;
-  const { settings: site } = useSiteSettings(storeId);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +33,7 @@ export default function DashboardOverview() {
       <PageHeader
         title="Overview"
         description={<>Numbers for {store.name}, from recorded products and orders only.</>}
-        actions={store.status === 'active' && site?.website_url ? <a className="btn-outline" href={site.website_url} target="_blank" rel="noopener noreferrer">View your website</a> : undefined}
+        actions={store.status === 'active' ? <a className="btn-outline" href={`/store/${store.slug}`} target="_blank" rel="noopener noreferrer">View your store</a> : undefined}
       />
       {error && <Alert>{error}</Alert>}
       {!stats && !error && <PageLoader />}
