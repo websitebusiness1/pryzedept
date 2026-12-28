@@ -6,7 +6,8 @@ export default function OwnerLayout() {
       section="Owner"
       nav={[
         { to: '/owner', label: 'Overview', end: true },
-        { to: '/owner/stores', label: 'Stores' },
+        { to: '/owner/stores', label: 'Brands & websites' },
+        { to: '/owner/packages', label: 'Packages' },
         { to: '/owner/members', label: 'Members' },
       ]}
     />

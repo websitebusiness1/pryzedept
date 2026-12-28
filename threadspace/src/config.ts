@@ -2,7 +2,7 @@
 const env = import.meta.env;
 
 export const config = {
-  platformName: (env.VITE_PLATFORM_NAME as string | undefined) || 'ThreadSpace',
+  platformName: (env.VITE_PLATFORM_NAME as string | undefined) || 'Pryze.dept',
   contactEmail: (env.VITE_CONTACT_EMAIL as string | undefined) || '',
   contactPhone: (env.VITE_CONTACT_PHONE as string | undefined) || '',
   facebookUrl: (env.VITE_FACEBOOK_URL as string | undefined) || '',
