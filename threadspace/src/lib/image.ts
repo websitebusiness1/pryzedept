@@ -19,6 +19,12 @@ async function decode(file: File): Promise<{ source: CanvasImageSource; width: n
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
   new Promise<Blob | null>((res) => canvas.toBlob(res, type, quality));
 
+function hasTransparency(ctx: CanvasRenderingContext2D, w: number, h: number): boolean {
+  const { data } = ctx.getImageData(0, 0, w, h);
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 255) return true;
+  return false;
+}
+
 /**
  * Shrinks big photos before upload: longest side capped at 2200px, re-encoded as WebP at high quality.
  * That keeps pages fast with no visible loss. Animated GIFs are left untouched, and a file that is
@@ -40,7 +46,8 @@ export async function optimizeImage(file: File, maxEdge = 2200, quality = 0.88):
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(decoded.source, 0, 0, w, h);
     let blob = await toBlob(canvas, 'image/webp', quality);
-    if (!blob || blob.type !== 'image/webp') blob = await toBlob(canvas, 'image/jpeg', quality);
+    // Some browsers (Safari on iPhone) can't make WebP. JPEG has no transparency, so see-through images stay PNG.
+    if (!blob || blob.type !== 'image/webp') blob = await toBlob(canvas, hasTransparency(ctx, w, h) ? 'image/png' : 'image/jpeg', quality);
     if (!blob) return { ...original, width: decoded.width, height: decoded.height };
     // Keep the original if we didn't resize and the re-encode isn't smaller.
     if (scale === 1 && blob.size >= file.size) return { ...original, width: decoded.width, height: decoded.height };

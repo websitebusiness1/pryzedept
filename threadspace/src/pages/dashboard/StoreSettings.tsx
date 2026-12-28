@@ -9,6 +9,12 @@ import ImageSlot from '@/components/ImageSlot';
 import { Alert, PageHeader, PageLoader, Spinner } from '@/components/ui';
 import { REGIONS } from '@/lib/regions';
 
+// GoGo Xpress rates when shipping from Metro Manila. Couriers change prices, so these only pre-fill the fields.
+const COURIER_PRESETS: [string, Record<string, string>][] = [
+  ['Small pouch', { metro_manila: '80', luzon: '168', visayas: '202', mindanao: '224' }],
+  ['Medium pouch', { metro_manila: '100', luzon: '188', visayas: '314', mindanao: '359' }],
+];
+
 const DEFAULT_COLORS: BrandColors = { primary: '#111111', accent: '#b08d57', background: '#faf8f5', text: '#111111' };
 const COLOR_LABELS: [keyof BrandColors, string][] = [
   ['primary', 'Buttons and top bar'],
@@ -265,6 +271,16 @@ export default function StoreSettings() {
             <fieldset className="sm:col-span-2">
               <legend className="text-sm font-medium">Shipping fee by region (₱, optional)</legend>
               <p className="mt-1 text-xs text-sand-500">An empty region uses the shipping fee above. Free shipping still applies to every region.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-sand-500">GoGo Xpress from Metro Manila:</span>
+                {COURIER_PRESETS.map(([name, rates]) => (
+                  <button key={name} type="button" disabled={dis} className="rounded-md border border-current px-3 py-1.5 text-sm disabled:opacity-50"
+                    onClick={() => set('region_fees', { ...rates })}>
+                    Use {name.toLowerCase()} rates
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-sand-500">This fills the fields below. Press Save to apply.</p>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 {REGIONS.map(([key, name]) => (
                   <div key={key}>
