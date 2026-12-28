@@ -5,6 +5,8 @@ import { errorMessage, formatDate } from '@/lib/format';
 import { ALLOWED_IMAGE_TYPES, publicImageUrl, removeImage, uploadStoreImage, validateImage } from '@/lib/storage';
 import type { Product, ProductImage, ProductStatus, ProductVariant } from '@/lib/types';
 import { Alert, ConfirmDialog, Spinner } from './ui';
+import { useEntitlements } from '@/lib/entitlements';
+import SortableList, { MoveButtons } from './SortableList';
 
 export interface Flash { notice?: string; warnings: string[] }
 
@@ -20,7 +22,7 @@ interface Props {
 interface PendingImage { key: string; file: File; url: string }
 interface VariantRow { key: string; id?: string; size: string; color: string; sku: string; stock: string; active: boolean; loadedStock?: number }
 
-const MAX_IMAGES = 10;
+const HARD_MAX_IMAGES = 10;
 const SIZE_PRESETS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const label = (v: { size: string; color: string }) => [v.size.trim(), v.color.trim()].filter(Boolean).join(' / ') || 'Standard';
 
@@ -32,6 +34,8 @@ function friendly(err: unknown): string {
 
 export default function ProductForm({ storeId, readOnly, categories, initial, flash, onSaved }: Props) {
   const navigate = useNavigate();
+  const { limit } = useEntitlements();
+  const MAX_IMAGES = Math.min(HARD_MAX_IMAGES, limit('max_photos_per_product') ?? HARD_MAX_IMAGES);
   const product = initial?.product;
 
   const [name, setName] = useState(product?.name ?? '');
@@ -45,6 +49,8 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
   const [existing, setExisting] = useState<ProductImage[]>(() => [...(initial?.images ?? [])].sort((a, b) => a.sort_order - b.sort_order));
   const [removed, setRemoved] = useState<ProductImage[]>([]);
   const [pending, setPending] = useState<PendingImage[]>([]);
+  // One order for every photo (saved and not yet saved); drag or use the arrows to change it
+  const [order, setOrder] = useState<string[]>(() => [...(initial?.images ?? [])].sort((a, b) => a.sort_order - b.sort_order).map((i) => `e:${i.id}`));
   const [coverKey, setCoverKey] = useState<string | null>(() => {
     const c = initial?.images.find((i) => i.is_cover);
     return c ? `e:${c.id}` : null;
@@ -70,10 +76,13 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
   pendingRef.current = pending;
   useEffect(() => () => pendingRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
 
-  const tiles = [
-    ...existing.map((i) => ({ key: `e:${i.id}`, url: publicImageUrl(i.storage_path), name: i.alt_text ?? 'Product photo' })),
-    ...pending.map((p) => ({ key: `p:${p.key}`, url: p.url, name: p.file.name })),
+  interface Tile { key: string; url: string | null; name: string }
+  const tileEntries: [string, Tile][] = [
+    ...existing.map((i): [string, Tile] => [`e:${i.id}`, { key: `e:${i.id}`, url: publicImageUrl(i.storage_path), name: i.alt_text ?? 'Product photo' }]),
+    ...pending.map((p): [string, Tile] => [`p:${p.key}`, { key: `p:${p.key}`, url: p.url, name: p.file.name }]),
   ];
+  const tileMap = new Map<string, Tile>(tileEntries);
+  const tiles: Tile[] = order.map((k) => tileMap.get(k)).filter((t): t is Tile => Boolean(t));
   const effectiveCover = coverKey && tiles.some((t) => t.key === coverKey) ? coverKey : tiles[0]?.key ?? null;
 
   function addFiles(e: ChangeEvent<HTMLInputElement>) {
@@ -88,16 +97,16 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
       if (next.length >= room) { setError(`A product can have up to ${MAX_IMAGES} photos.`); break; }
       next.push({ key: crypto.randomUUID(), file, url: URL.createObjectURL(file) });
     }
-    if (next.length) setPending((p) => [...p, ...next]);
+    if (next.length) { setPending((p) => [...p, ...next]); setOrder((o) => [...o, ...next.map((n) => `p:${n.key}`)]); }
   }
 
   function removeTile(key: string) {
     if (key.startsWith('e:')) {
       const img = existing.find((i) => `e:${i.id}` === key);
-      if (img) { setExisting((l) => l.filter((i) => i.id !== img.id)); setRemoved((l) => [...l, img]); }
+      if (img) { setExisting((l) => l.filter((i) => i.id !== img.id)); setRemoved((l) => [...l, img]); setOrder((o) => o.filter((k) => k !== key)); }
     } else {
       const p = pending.find((x) => `p:${x.key}` === key);
-      if (p) { URL.revokeObjectURL(p.url); setPending((l) => l.filter((x) => x.key !== p.key)); }
+      if (p) { URL.revokeObjectURL(p.url); setPending((l) => l.filter((x) => x.key !== p.key)); setOrder((o) => o.filter((k) => k !== key)); }
     }
   }
 
@@ -169,14 +178,14 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
         else removeImage(img.storage_path).catch(() => { /* cleanup is best-effort */ });
       }
       const inserted = new Map<string, string>();
-      let order = existing.reduce((m, i) => Math.max(m, i.sort_order), -1) + 1;
+      const seq = tiles.map((t) => t.key);
       for (const p of pending) {
         let path: string | null = null;
         try {
           path = await uploadStoreImage(storeId, p.file, 'product');
           const { data, error: err } = await supabase
             .from('product_images')
-            .insert({ product_id: productId, store_id: storeId, storage_path: path, alt_text: fields.name, sort_order: order++, is_cover: false })
+            .insert({ product_id: productId, store_id: storeId, storage_path: path, alt_text: fields.name, sort_order: seq.indexOf(`p:${p.key}`), is_cover: false })
             .select('id')
             .single();
           if (err) throw err;
@@ -185,6 +194,11 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
           if (path) removeImage(path).catch(() => undefined);
           warnings.push(`Could not upload ${p.file.name}: ${errorMessage(err)}`);
         }
+      }
+
+      for (const img of existing) {
+        const idx = seq.indexOf(`e:${img.id}`);
+        if (idx !== img.sort_order) await supabase.from('product_images').update({ sort_order: idx }).eq('id', img.id);
       }
 
       let coverId: string | undefined;
@@ -295,7 +309,7 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
           </div>
           <label className="flex items-center gap-3 self-end pb-2.5 text-sm">
             <input type="checkbox" className="h-4 w-4 accent-black" checked={featured} disabled={dis} onChange={(e) => setFeatured(e.target.checked)} />
-            Feature this product on the storefront
+            Feature this product on the website
           </label>
         </div>
       </section>
@@ -306,31 +320,31 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
           {tiles.length === 0 ? (
             <p className="mb-4 text-sm text-sand-500">No photos yet. The first photo you add becomes the cover.</p>
           ) : (
-            <ul className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-              {tiles.map((t) => {
+            <SortableList className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5" items={tiles} getKey={(t) => t.key} disabled={dis} onReorder={(next) => setOrder(next.map((t) => t.key))}
+              render={(t, c) => {
                 const isCover = t.key === effectiveCover;
                 return (
-                  <li key={t.key} className="group relative">
-                    <div className={`aspect-[3/4] overflow-hidden rounded border bg-sand-50 ${isCover ? 'border-black' : 'border-sand-200'}`}>
-                      {t.url ? <img src={t.url} alt={t.name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-sand-500">Not available</div>}
+                  <div className={`group relative ${c.dragging ? 'opacity-50' : ''}`}>
+                    <div className={`aspect-[3/4] overflow-hidden border bg-sand-50 ${isCover ? 'border-black' : c.over ? 'border-black' : 'border-sand-200'}`}>
+                      {t.url ? <img src={t.url} alt={t.name} draggable={false} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs text-sand-500">Not available</div>}
                     </div>
                     <div className="mt-1.5 flex items-center justify-between gap-1 text-xs">
                       {isCover ? <span className="font-medium">Cover</span> : (
                         <button type="button" className="text-sand-500 underline underline-offset-2 hover:text-black disabled:no-underline" disabled={dis} onClick={() => setCoverKey(t.key)}>Set as cover</button>
                       )}
-                      <button type="button" className="text-red-800 underline underline-offset-2 disabled:opacity-50" disabled={dis} onClick={() => removeTile(t.key)} aria-label={`Remove photo ${t.name}`}>Remove</button>
+                      {!dis && <MoveButtons c={c} label={`photo ${c.index + 1}`} />}
                     </div>
-                    {t.key.startsWith('p:') && <span className="absolute left-1.5 top-1.5 rounded-sm bg-black px-1.5 py-0.5 text-[10px] text-white">Not saved yet</span>}
-                  </li>
+                    <button type="button" className="mt-0.5 text-xs text-red-800 underline underline-offset-2 disabled:opacity-50" disabled={dis} onClick={() => removeTile(t.key)} aria-label={`Remove photo ${t.name}`}>Remove</button>
+                    {t.key.startsWith('p:') && <span className="absolute left-1.5 top-1.5 bg-black px-1.5 py-0.5 text-[10px] text-white">Not saved yet</span>}
+                  </div>
                 );
-              })}
-            </ul>
+              }} />
           )}
           <label className={`btn-outline cursor-pointer ${dis || tiles.length >= MAX_IMAGES ? 'pointer-events-none opacity-50' : ''}`}>
             Add photos
             <input type="file" multiple className="sr-only" accept={Object.keys(ALLOWED_IMAGE_TYPES).join(',')} onChange={addFiles} disabled={dis || tiles.length >= MAX_IMAGES} />
           </label>
-          <p className="hint">Up to {MAX_IMAGES} photos. JPEG, PNG, WebP, AVIF or GIF, 5 MB each. Photos upload when you save.</p>
+          <p className="hint">Up to {MAX_IMAGES} photos. JPEG, PNG, WebP, AVIF or GIF, 5 MB each. Drag photos or use the arrows to set their order. Photos are resized and compressed automatically when you save.</p>
         </div>
       </section>
 
@@ -386,7 +400,7 @@ export default function ProductForm({ storeId, readOnly, categories, initial, fl
           <legend className="sr-only">Visibility</legend>
           {([
             ['draft', 'Draft', 'Only you can see it. Customers can’t find or buy it.'],
-            ['published', 'Published', 'Visible on your storefront. Needs at least one photo and one option.'],
+            ['published', 'Published', 'Visible on your website. Needs at least one photo and one option.'],
           ] as [ProductStatus, string, string][]).map(([value, title, text]) => (
             <label key={value} className="flex cursor-pointer items-start gap-3 text-sm">
               <input type="radio" name="status" className="mt-1 accent-black" checked={status === value} onChange={() => setStatus(value)} />

@@ -4,17 +4,11 @@ export default {
   theme: {
     extend: {
       colors: {
-        sand: {
-          50: '#f8f7f5',
-          100: '#f1eeea',
-          200: '#e4dfd8',
-          300: '#cdc6bc',
-          500: '#6f685f',
-          700: '#3d3935',
-        },
+        // Neutral greys (the "sand" name is kept so existing screens re-theme automatically)
+        sand: { 50: '#f5f5f5', 100: '#ebebeb', 200: '#dadada', 300: '#bababa', 500: '#636363', 700: '#262626' },
       },
       fontFamily: {
-        display: ['"Bodoni Moda"', 'Didot', '"Bodoni 72"', 'Georgia', 'serif'],
+        display: ['Archivo', 'Arial Narrow', 'Arial', 'sans-serif'],
         sans: ['"Instrument Sans"', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },
     },

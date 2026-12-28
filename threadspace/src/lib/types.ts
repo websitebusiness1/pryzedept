@@ -19,6 +19,7 @@ export interface Store {
   contact_address: string | null;
   social_links: Record<string, string>;
   status: StoreStatus;
+  package_id?: string;
   created_at: string;
   updated_at: string;
 }

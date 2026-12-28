@@ -1,90 +1,103 @@
-# ThreadSpace
+# Pryze.dept admin
 
-One multi-tenant web app for independent clothing brands: a public landing page, a public storefront per brand,
-a private dashboard per brand, and an owner dashboard for the platform operator.
+One admin for many brands. Each brand has its own **separate website**; this app is where the brand manages everything that website shows.
+Websites are separate projects that read their content from the same Supabase project. Each brand also has a built-in storefront here:
+`/store/<Store ID>` > product page > cart > checkout > `/order-confirmation/<reference>`.
 
 Stack: React + TypeScript (Vite), Tailwind CSS, Supabase (Postgres, Auth, Storage, Row Level Security), Netlify.
 
-The platform name is `VITE_PLATFORM_NAME` (default "ThreadSpace"); change it without touching code.
+## What a brand manages (Dashboard)
 
-## Build status
-
-| Area | Status |
+| Area | What it does |
 | --- | --- |
-| Database schema, RLS, Storage policies, order and owner functions | Done and applied to the `clothing-store-platform` project |
-| Login, sessions, route guards, Netlify routing | Done |
-| Public homepage | Done |
-| Owner dashboard (`/owner`, stores, new store, store detail, members) | Done |
-| Client dashboard shell and overview (`/dashboard`) | Done |
-| Client products (add, edit, delete, search, filter), multi-photo upload with cover, sizes/colors/stock, draft or published | Done |
-| Client inventory screen (stock by size and color, low/out filters) | Done |
-| Public storefront (per-brand colors, banner, featured, new arrivals, categories, search, sort), product pages with gallery and size/color picker, cart, checkout, order confirmation | Done |
-| Client orders (search, filters, detail, order and payment status, cancel) | Done |
-| Client store settings (logo, banner, brand colors with preview, storefront text, shipping, payment methods and instructions, contact and social links) | Done |
+| Products | Name, description, price, category, sizes/colors/stock, up to 10 photos each with cover and drag-to-reorder, draft or published |
+| Orders, Inventory | Order list and detail, order and payment status, stock by size and color |
+| Homepage | Sections (hero, promo banner, text, products, collections, lookbook, videos): add, edit, reorder (drag or arrows), show/hide, delete. Product sections can show latest, featured, one category, or hand-picked products |
+| Lookbooks | Title, description, collection name, shoot date, many photos, cover, drag-to-reorder, captions and alt text, draft or published |
+| Videos | Upload a file (MP4/WebM/MOV, up to 50 MB) or paste a YouTube, Vimeo or direct link; thumbnail; drag-to-reorder; draft or published |
+| Media library | All uploaded images and videos: multi-upload, categories, titles and alt text, replace a file, delete unused ones, reorder |
+| Fonts | (Pro) Heading, body, navigation and button fonts from a curated Google Fonts list, with a live preview before saving |
+| Preview | The brand's real website inside desktop / tablet / mobile frames, including drafts and hidden content |
+| Store settings | Logo, banner, contact and social links, shipping (with optional fees per region), payment methods and instructions |
 
-All planned screens are built. Remaining work is hardening and polish (see Known limits).
+Owner area (`/owner`): brands, who manages each one, and each brand's **connected website** with a copy-paste connection block.
 
-Shopper flow: `/store/<slug>` > product page > cart > checkout > `/order-confirmation/<reference>`. The cart holds one store's items at a time
-(stored in the browser). Prices, stock and totals are always recalculated by the database in `place_order`; the browser's numbers are for display only.
-The order confirmation is looked up by its random reference and never returns the customer's phone, email or address.
+Images are resized (longest side 2200 px) and compressed in the browser before upload, with no visible loss. GIFs are left untouched.
+
+## Packages and feature control
+
+The owner assigns each brand a package and can switch single features on or off for one brand (Owner area → Packages, and Brands & websites → a brand → Package & features).
+Rules are enforced in the database (not just hidden in the UI), and websites are only sent content for features that are switched on.
+
+| | Starter ₱1,500 | Growth ₱2,500 | Pro ₱3,000 |
+| --- | --- | --- | --- |
+| Products, orders, inventory, preview, store settings | yes | yes | yes |
+| Products | 30 | 100 | unlimited |
+| Photos per product | 4 | 6 | 10 |
+| Homepage sections | 4 | 8 | 20 |
+| Lookbooks | off | up to 6 | unlimited |
+| Videos | off | up to 6 | unlimited |
+| Promo banners | off | yes | yes |
+| Custom fonts | off | off | yes |
+| Media library | off | off | yes |
+| Animated hero video | off | off | yes |
+
+Prices and every limit are editable on the Packages page. Existing brands were moved to Pro; new brands start on Starter. Content for a switched-off feature stays saved but is not shown.
+Billing is handled by you directly; nothing is charged automatically.
+
+## Publishing model
+
+- Products, lookbooks, videos and homepage sections each have a **Draft** or **Published** status. Drafts are never sent to the public website.
+- The Preview page shows drafts using a short-lived key (valid 4 hours), so unpublished work can be checked on desktop, tablet and mobile.
+- **Editing something that is already published changes the live website immediately.** To work privately, set it back to Draft first.
+- Fonts apply to the website as soon as they are saved. Use the live preview on the Fonts page before saving.
+
+## Connecting a website
+
+Each website needs these environment variables (shown, ready to copy, on the brand's page in the owner area):
+
+```
+VITE_SUPABASE_URL=...
+VITE_SUPABASE_ANON_KEY=...        (publishable key only)
+VITE_STORE_SLUG=<the brand's Store ID>
+ADMIN_ORIGIN=<this admin's address>   (Netlify only; lets the admin's Preview display the site)
+```
+
+Websites read everything through one database function, `get_site_content(store_slug, preview_key)`, and place orders with `place_order(...)`.
+A new website therefore only has to call those two. Without a valid preview key, `get_site_content` returns published content only.
 
 ## Run locally
 
 ```bash
 npm install
-cp .env.example .env     # then fill in the two Supabase values
+cp .env.example .env      # Supabase URL and publishable key
 npm run dev
 ```
 
-`npm run build` type-checks and produces `dist/`.
-
 ## Environment variables
 
-| Variable | Purpose |
-| --- | --- |
-| `VITE_SUPABASE_URL` | Your project URL, `https://<project-ref>.supabase.co` |
-| `VITE_SUPABASE_ANON_KEY` | The **publishable** key (or legacy anon key). Never a secret/service-role key |
-| `VITE_PLATFORM_NAME` | Optional. Brand name shown across the site |
-| `VITE_CONTACT_EMAIL`, `VITE_CONTACT_PHONE`, `VITE_FACEBOOK_URL`, `VITE_INSTAGRAM_URL` | Optional. Shown in the homepage contact section and footer |
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable key only, never a secret or service-role key),
+optional `VITE_PLATFORM_NAME` (default Pryze.dept) and `VITE_CONTACT_EMAIL`, `VITE_CONTACT_PHONE`, `VITE_FACEBOOK_URL`, `VITE_INSTAGRAM_URL` for the landing page.
 
 ## Database
 
-Migrations live in `supabase/migrations/` and have **already been applied** to `clothing-store-platform`.
-To rebuild the same setup on a fresh Supabase project, run them in order in the SQL editor. They assume the original
-`stores`, `store_members` and `products` tables and the `product-images` bucket exist.
+`supabase/migrations/` holds the platform migrations (stores, products, orders, RLS, storage, preview keys and the site-content function).
+The content tables (`homepage_sections`, `lookbooks`, `lookbook_photos`, `videos`, `media_assets`, `site_settings`) and the `site-media` bucket were
+created by two earlier migrations (`cms_content_schema`, `cms_content_policies_and_storage`) that are applied to the project but are not included as files here;
+see Supabase > Database > Migrations. Owner account: `supabase/owner-setup.sql`.
 
-Owner account: create your user in Supabase (Authentication > Users > Add user, Auto Confirm User), then run
-`supabase/owner-setup.sql` with your email. There is deliberately no sign-up screen and no way to become owner from the browser.
+Access rules in short: visitors only ever receive published content through `get_site_content`; brand members manage only their own brand and only while it is active;
+only the owner can create brands, suspend them, assign members or set a brand's connected website; the preview-key table cannot be read directly by anyone.
 
-How access works:
-- Visitors read only published products and active stores. Draft products and suspended/archived stores are invisible to them.
-- Members manage only stores they belong to, and only while the store is active. They cannot change a store's slug or status,
-  cannot move a product to another store, and cannot grant memberships.
-- Only the owner (a row in `platform_owners`) can create stores, suspend/archive them, and assign or remove members.
-- Orders can only be created through the `place_order` function. It takes prices from the database, locks stock rows and
-  creates the order in one transaction. Members can read their own store's orders and update only the order and payment status.
-- Cancelling an order puts its stock back; a cancelled order cannot be reopened.
-- Images are stored as `{store_uuid}/{filename}` in `product-images` (5 MB, JPEG/PNG/WebP/AVIF/GIF). The bucket is public, so anyone with
-  an image URL can open it, including images of draft products.
+## Deploy (Netlify)
 
-## Deploy to Netlify
-
-1. Push this folder to a Git repository and import it in Netlify. `netlify.toml` already sets the build command, publish directory and the
-   rule that serves `index.html` for every path, so refreshes on nested routes work.
-2. Add the environment variables above in Site settings > Environment variables.
-3. In Supabase, Authentication > URL Configuration: set the Site URL to your Netlify address and add it to the redirect URLs.
-4. In Supabase, Authentication: turn on leaked-password protection if your plan allows it.
+The repository root has `netlify.toml` (builds from the `threadspace/` folder). Add the environment variables above in Netlify, deploy, and in Supabase
+(Authentication > URL Configuration) set the Site URL to the admin's address.
 
 ## Known limits
 
-- `place_order` has no rate limiting or bot protection yet. Anyone can place orders, and each order reserves stock. Before a store gets real traffic, add a CAPTCHA or an edge function in front of checkout.
-- Catalog screens load a store's products in one request; the API returns at most 1,000 rows per request, so very large catalogs need pagination.
-- Customers don't get a confirmation email yet, and clients aren't notified of new orders; they see them in the Orders screen (use Refresh).
-- Customers can't look an order up later except through its confirmation link.
-
-## Manual steps that remain
-
-- Fill in the optional contact variables so the homepage contact section has real details.
-- Each client turns on GCash or bank transfer and enters their payment details in Dashboard > Store settings. Until they do, only cash on delivery is available.
-- Password reset is not built yet. For now, reset a client's password from the Supabase dashboard.
-- Sending invitation emails automatically needs a server-side function with the service-role key. Today an invitation is claimed at the person's first sign-in.
+- Checkout (`place_order`) has no bot protection or rate limiting yet.
+- No order or confirmation emails; no "Forgot password" screen yet (reset passwords from the Supabase dashboard).
+- Lists load up to 1,000 rows per request; very large catalogs or media libraries need pagination.
+- Replacing a media file keeps its address; visitors' browsers may show the old image for up to an hour.
+- Video uploads are limited to 50 MB (also bounded by your Supabase plan's per-file limit).

@@ -6,6 +6,8 @@ import { publicImageUrl } from '@/lib/storage';
 import type { Product } from '@/lib/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { Alert, EmptyState, PageHeader, PageLoader } from '@/components/ui';
+import { UsageNote } from '@/components/FeatureGate';
+import { useEntitlements } from '@/lib/entitlements';
 
 interface ImgRow { product_id: string; storage_path: string; is_cover: boolean; sort_order: number }
 interface VarRow { product_id: string; stock_quantity: number; is_active: boolean }
@@ -15,6 +17,7 @@ export default function Products() {
   const storeId = activeStore?.store_id;
   const readOnly = activeStore?.store.status !== 'active';
   const flash = (useLocation().state as { notice?: string } | null)?.notice;
+  const { limit } = useEntitlements();
 
   const [products, setProducts] = useState<Product[]>([]);
   const [images, setImages] = useState<ImgRow[]>([]);
@@ -78,8 +81,10 @@ export default function Products() {
     <div>
       <PageHeader
         title="Products"
-        description="Everything in your store. Drafts stay hidden from customers."
-        actions={!readOnly ? <Link to="/dashboard/products/new" className="btn-primary">Add product</Link> : undefined}
+        description={<>Everything in your store. Drafts stay hidden from customers. <UsageNote used={products.length} limit={limit('max_products')} noun="products" /></>}
+        actions={!readOnly ? (limit('max_products') != null && products.length >= (limit('max_products') as number)
+          ? <span className="self-center text-sm text-sand-500">Product limit reached. Contact Pryze.dept to upgrade.</span>
+          : <Link to="/dashboard/products/new" className="btn-primary">Add product</Link>) : undefined}
       />
       <div className="mb-4 space-y-3 empty:hidden">
         {flash && <Alert kind="success">{flash}</Alert>}
