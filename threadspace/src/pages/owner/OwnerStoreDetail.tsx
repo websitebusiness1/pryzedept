@@ -7,6 +7,7 @@ import type { BrandColors, Store, StoreStatus } from '@/lib/types';
 import ImageSlot from '@/components/ImageSlot';
 import BrandPackage from '@/components/BrandPackage';
 import ConnectWebsite from '@/components/ConnectWebsite';
+import ResetStore from '@/components/ResetStore';
 import MembersPanel from '@/components/MembersPanel';
 import { Alert, ConfirmDialog, EmptyState, PageHeader, PageLoader, Spinner, StatusBadge } from '@/components/ui';
 
@@ -261,6 +262,11 @@ export default function OwnerStoreDetail() {
         <section aria-labelledby="members-h">
           <h2 id="members-h" className="mb-3 font-display text-2xl">Who manages this store</h2>
           <MembersPanel storeId={store.id} />
+        </section>
+
+        <section aria-labelledby="reset-h">
+          <h2 id="reset-h" className="mb-3 font-display text-2xl">Reset store</h2>
+          <ResetStore key={store.id} storeId={store.id} name={store.name} onDone={load} />
         </section>
       </div>
 
