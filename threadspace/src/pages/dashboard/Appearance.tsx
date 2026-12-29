@@ -54,7 +54,7 @@ export default function Appearance() {
     await reload();
   }
 
-  const groups = ['Old English', 'Display', 'Script', 'Sans-serif', 'Serif'] as const;
+  const groups = ['Old English', 'Display', 'Sans-serif', 'Serif'] as const;
 
   return (
     <div>

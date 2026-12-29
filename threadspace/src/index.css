@@ -66,3 +66,5 @@
 
 /* Brand storefronts keep their own heading style instead of the Pryze.dept one. */
 .store-root .font-display { font-family: "Bodoni Moda", Didot, Georgia, serif; font-weight: 400; letter-spacing: normal; text-transform: none; }
+
+@font-face { font-family: 'Cloister Black'; src: url('/fonts/CloisterBlack.ttf') format('truetype'); font-display: swap; }
