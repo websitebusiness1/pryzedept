@@ -16,6 +16,8 @@ function Inner() {
         { to: '/dashboard/orders', label: 'Orders', group: 'Shop' },
         { to: '/dashboard/inventory', label: 'Inventory', group: 'Shop' },
         { to: '/dashboard/homepage', label: 'Homepage', group: 'Website' },
+        { to: '/dashboard/about-us', label: 'About us', group: 'Website' },
+        { to: '/dashboard/size-chart', label: 'Size chart', group: 'Website' },
         { to: '/dashboard/lookbooks', label: 'Lookbooks', group: 'Website', locked: !can('lookbooks') },
         { to: '/dashboard/videos', label: 'Videos', group: 'Website', locked: !can('videos') },
         { to: '/dashboard/media', label: 'Media library', group: 'Website', locked: !can('media_library') },

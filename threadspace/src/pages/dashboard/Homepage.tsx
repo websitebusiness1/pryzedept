@@ -377,7 +377,7 @@ export default function Homepage() {
                 <span className="cursor-grab select-none text-sand-500" aria-hidden title="Drag to reorder">⋮⋮</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{s.title || META[s.type].label}</p>
-                  <p className="text-xs text-sand-500">{META[s.type].label}</p>
+                  <p className="text-xs text-sand-500">{META[s.type].label}{s.type === 'text' && /size\s*(chart|guide)/i.test(s.title ?? '') ? ' · Size chart page only' : s.type === 'text' && /^about/i.test((s.title ?? '').trim()) && s.config.show_on_home !== true ? ' · About us page only' : ''}</p>
                 </div>
                 <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${s.status === 'published' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-sand-200 bg-sand-100 text-sand-700'}`}>
                   {s.status === 'published' ? 'Live' : 'Hidden (draft)'}

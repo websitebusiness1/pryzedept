@@ -27,6 +27,7 @@ const Inventory = lazy(() => import('@/pages/dashboard/Inventory'));
 const Orders = lazy(() => import('@/pages/dashboard/Orders'));
 const OrderDetail = lazy(() => import('@/pages/dashboard/OrderDetail'));
 const StoreSettings = lazy(() => import('@/pages/dashboard/StoreSettings'));
+const ContentPageEditor = lazy(() => import('@/pages/dashboard/ContentPageEditor'));
 const Homepage = lazy(() => import('@/pages/dashboard/Homepage'));
 const Lookbooks = lazy(() => import('@/pages/dashboard/Lookbooks'));
 const LookbookEditor = lazy(() => import('@/pages/dashboard/LookbookEditor'));
@@ -96,6 +97,8 @@ export default function App() {
             <Route path="orders/:id" element={<OrderDetail />} />
             <Route path="inventory" element={<Inventory />} />
             <Route path="homepage" element={<Homepage />} />
+            <Route path="about-us" element={<ContentPageEditor key="about" kind="about" />} />
+            <Route path="size-chart" element={<ContentPageEditor key="size" kind="size" />} />
             <Route path="lookbooks" element={<FeatureGate feature="lookbooks" title="Lookbooks"><Lookbooks /></FeatureGate>} />
             <Route path="lookbooks/new" element={<FeatureGate feature="lookbooks" title="Lookbooks"><LookbookEditor mode="new" /></FeatureGate>} />
             <Route path="lookbooks/:id" element={<FeatureGate feature="lookbooks" title="Lookbooks"><LookbookEditor mode="edit" /></FeatureGate>} />
