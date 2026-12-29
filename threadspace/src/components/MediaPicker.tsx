@@ -6,10 +6,12 @@ import { validateImage } from '@/lib/storage';
 import type { MediaAsset } from '@/lib/types';
 import { Alert, Spinner } from './ui';
 
-interface Props { storeId: string; kind: 'image' | 'video'; onSelect: (a: MediaAsset) => void; onClose: () => void }
+interface Props { storeId: string; kind: 'image' | 'video'; onSelect: (a: MediaAsset) => void; onClose: () => void;
+  /** When given, several files uploaded at once are all handed back. */
+  onUploadMany?: (a: MediaAsset[]) => void }
 
 /** Choose something from the media library, or upload new files (which are also added to the library). */
-export default function MediaPicker({ storeId, kind, onSelect, onClose }: Props) {
+export default function MediaPicker({ storeId, kind, onSelect, onClose, onUploadMany }: Props) {
   const [tab, setTab] = useState<'library' | 'upload'>('library');
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,17 +45,19 @@ export default function MediaPicker({ storeId, kind, onSelect, onClose }: Props)
     setError(null);
     setBusy(true);
     let last: MediaAsset | null = null;
+    const done: MediaAsset[] = [];
     const problems: string[] = [];
     for (const file of Array.from(files)) {
       const bad = kind === 'image' ? validateImage(file) : validateVideoFile(file);
       if (bad) { problems.push(`${file.name}: ${bad}`); continue; }
-      try { last = kind === 'image' ? await uploadSiteImage(storeId, file, uploadCategory) : await uploadSiteVideo(storeId, file, uploadCategory); }
+      try { last = kind === 'image' ? await uploadSiteImage(storeId, file, uploadCategory) : await uploadSiteVideo(storeId, file, uploadCategory); done.push(last); }
       catch (e) { problems.push(`${file.name}: ${errorMessage(e)}`); }
     }
     setBusy(false);
     if (problems.length) setError(problems.join(' '));
     await load();
-    if (last && problems.length === 0 && files.length === 1) onSelect(last);
+    if (onUploadMany && done.length > 1 && problems.length === 0) onUploadMany(done);
+    else if (last && problems.length === 0 && files.length === 1) onSelect(last);
     else if (last) setTab('library');
   }
 
